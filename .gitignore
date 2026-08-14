@@ -1,5 +1,6 @@
 node_modules/
 .next/
+.k8s-adapter/
 .env*
 !.env.example
 npm-debug.log*
