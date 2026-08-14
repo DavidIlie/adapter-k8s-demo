@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { cacheLife, cacheTag } from "next/cache";
 import postgres from "postgres";
 
 export type Todo = {
@@ -7,8 +8,8 @@ export type Todo = {
   title: string;
   notes: string;
   completed: boolean;
-  createdAt: Date;
-  updatedAt: Date;
+  createdAt: string;
+  updatedAt: string;
 };
 
 let client: ReturnType<typeof postgres> | undefined;
@@ -56,12 +57,23 @@ function mapTodo(row: Record<string, unknown>): Todo {
     title: row.title as string,
     notes: row.notes as string,
     completed: row.completed as boolean,
-    createdAt: row.created_at as Date,
-    updatedAt: row.updated_at as Date,
+    createdAt: (row.created_at as Date).toISOString(),
+    updatedAt: (row.updated_at as Date).toISOString(),
   };
 }
 
+export function todosCacheTag(ownerId: string) {
+  return `todos-${ownerId}`;
+}
+
+export function todoCacheTag(ownerId: string, id: string) {
+  return `todo-${ownerId}-${id}`;
+}
+
 export async function listTodos(ownerId: string) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(todosCacheTag(ownerId));
   await ensureSchema();
   const rows = await sql()`
     SELECT * FROM todos
@@ -72,6 +84,9 @@ export async function listTodos(ownerId: string) {
 }
 
 export async function findTodo(ownerId: string, id: string) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(todosCacheTag(ownerId), todoCacheTag(ownerId, id));
   await ensureSchema();
   const rows = await sql()`SELECT * FROM todos WHERE id = ${id} AND owner_id = ${ownerId}`;
   return rows[0] ? mapTodo(rows[0]) : null;

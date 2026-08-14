@@ -1,24 +1,32 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { createTodo, toggleTodo } from "./actions";
 import { AuthPanel } from "@/components/auth-panel";
 import { SignOut } from "@/components/sign-out";
 import { getCurrentUser } from "@/lib/auth";
 import { listTodos } from "@/lib/db";
 
-export const dynamic = "force-dynamic";
+export default function Home() {
+  return (
+    <main className="shell">
+      <header className="topbar">
+        <div><p className="eyebrow">Next.js 16.3 · adapter-k8s</p><h1>Donezo.</h1></div>
+      </header>
+      <Suspense fallback={<DashboardSkeleton />}>
+        <Dashboard />
+      </Suspense>
+    </main>
+  );
+}
 
-export default async function Home() {
+async function Dashboard() {
   const user = await getCurrentUser();
   if (!user) {
     return (
-      <main className="centered">
-        <section className="hero">
-          <p className="eyebrow">Next.js 16.3 · adapter-k8s</p>
-          <h1>Donezo.</h1>
-          <p className="lede">A deliberately small app with a very real deployment story.</p>
-        </section>
+      <section className="guest-grid">
+        <div className="hero"><p className="lede">A deliberately small app with a very real deployment story.</p></div>
         <AuthPanel />
-      </main>
+      </section>
     );
   }
 
@@ -26,9 +34,9 @@ export default async function Home() {
   const complete = todos.filter((todo) => todo.completed).length;
 
   return (
-    <main className="shell">
-      <header className="topbar">
-        <div><p className="eyebrow">Donezo</p><h1>Today</h1></div>
+    <>
+      <header className="dashboard-heading">
+        <div><p className="eyebrow">Workspace</p><h2>Today</h2></div>
         <div className="account"><span>{user.name ?? user.email ?? "Shoo user"}</span><SignOut /></div>
       </header>
 
@@ -58,6 +66,10 @@ export default async function Home() {
           </article>
         ))}
       </section>
-    </main>
+    </>
   );
+}
+
+function DashboardSkeleton() {
+  return <section className="skeleton" aria-label="Loading tasks"><div /><div /><div /></section>;
 }

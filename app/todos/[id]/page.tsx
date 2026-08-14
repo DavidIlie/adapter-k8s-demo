@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { deleteTodo, saveTodo, toggleTodo } from "@/app/actions";
 import { getCurrentUser } from "@/lib/auth";
@@ -7,15 +7,18 @@ import { findTodo } from "@/lib/db";
 
 type Props = { params: Promise<{ id: string }> };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const user = await getCurrentUser();
-  if (!user) return { title: "Task" };
-  const { id } = await params;
-  const todo = await findTodo(user.id, id);
-  return { title: todo?.title ?? "Task" };
+export default function TodoPage({ params }: Props) {
+  return (
+    <main className="shell narrow">
+      <Link className="back" href="/">← All tasks</Link>
+      <Suspense fallback={<div className="detail-card skeleton"><div /><div /><div /></div>}>
+        <TodoDetail params={params} />
+      </Suspense>
+    </main>
+  );
 }
 
-export default async function TodoPage({ params }: Props) {
+async function TodoDetail({ params }: Props) {
   const user = await getCurrentUser();
   if (!user) redirect("/");
   const { id } = await params;
@@ -23,9 +26,7 @@ export default async function TodoPage({ params }: Props) {
   if (!todo) notFound();
 
   return (
-    <main className="shell narrow">
-      <Link className="back" href="/">← All tasks</Link>
-      <div className="detail-card">
+    <div className="detail-card">
         <div className="detail-heading">
           <div><p className="eyebrow">Task</p><h1>{todo.title}</h1></div>
           <form action={toggleTodo.bind(null, todo.id, !todo.completed)}>
@@ -40,7 +41,6 @@ export default async function TodoPage({ params }: Props) {
         <form action={deleteTodo.bind(null, todo.id)}>
           <button className="button danger" type="submit">Delete task</button>
         </form>
-      </div>
-    </main>
+    </div>
   );
 }

@@ -1,9 +1,16 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { insertTodo, removeTodo, setTodoCompleted, updateTodo } from "@/lib/db";
+import {
+  insertTodo,
+  removeTodo,
+  setTodoCompleted,
+  todoCacheTag,
+  todosCacheTag,
+  updateTodo,
+} from "@/lib/db";
 
 async function requireUser() {
   const user = await getCurrentUser();
@@ -34,15 +41,15 @@ export async function createTodo(formData: FormData) {
     requiredText(formData, "title", 160),
     optionalText(formData, "notes", 2000),
   );
-  revalidatePath("/");
+  updateTag(todosCacheTag(user.id));
   redirect(`/todos/${id}`);
 }
 
 export async function toggleTodo(id: string, completed: boolean) {
   const user = await requireUser();
   await setTodoCompleted(user.id, id, completed);
-  revalidatePath("/");
-  revalidatePath(`/todos/${id}`);
+  updateTag(todosCacheTag(user.id));
+  updateTag(todoCacheTag(user.id, id));
 }
 
 export async function saveTodo(id: string, formData: FormData) {
@@ -53,13 +60,14 @@ export async function saveTodo(id: string, formData: FormData) {
     requiredText(formData, "title", 160),
     optionalText(formData, "notes", 2000),
   );
-  revalidatePath("/");
-  revalidatePath(`/todos/${id}`);
+  updateTag(todosCacheTag(user.id));
+  updateTag(todoCacheTag(user.id, id));
 }
 
 export async function deleteTodo(id: string) {
   const user = await requireUser();
   await removeTodo(user.id, id);
-  revalidatePath("/");
+  updateTag(todosCacheTag(user.id));
+  updateTag(todoCacheTag(user.id, id));
   redirect("/");
 }
