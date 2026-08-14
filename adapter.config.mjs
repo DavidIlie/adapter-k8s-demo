@@ -31,6 +31,10 @@ export default createK8sAdapter({
   },
   containerStrategy: "shared-image",
   imagePullSecrets: ["docker-regcred"],
+  networkPolicy: {
+    podCidrs: ["10.42.0.0/16"],
+    nodeCidrs: ["192.168.100.0/24"],
+  },
   routingService: {
     scaling: { min: 1, max: 2, targetCPU: 70 },
     resources: { cpu: "50m", memory: "128Mi", cpuLimit: "500m", memoryLimit: "384Mi" },
