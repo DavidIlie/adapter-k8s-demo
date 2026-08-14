@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@next-community/adapter-k8s": "https://github.com/DavidIlie/adapter-k8s-demo/releases/download/adapter-k8s-demo.1/next-community-adapter-k8s-0.0.0.tgz",
     "@shoojs/react": "0.2.2",
     "jose": "6.2.8",
     "next": "16.3.0",

@@ -6,6 +6,11 @@ A small Next.js 16.3 App Router todo app used to demonstrate `@next-community/ad
 - HTTP-only application session
 - User-scoped PostgreSQL CRUD
 - Server Components, Server Actions, a dynamic task page, and a Next.js 16 `proxy.ts`
+- Cache Components with partial prerendering and shared Dragonfly invalidation
+
+The Kubernetes target is `adapter-demo.davidhome.ro`, release `donezo`, namespace
+`adapter-demo`, on the `admin@kubernetes` context. Runtime secrets are referenced by name and
+never committed to this repository.
 
 ## Local development
 
