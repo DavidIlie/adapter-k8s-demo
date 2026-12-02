@@ -2,38 +2,40 @@ import {
   createK8sAdapter,
   defineTarget,
   envoyNativeRouting,
-  gatewayApiExposure,
+  httpRouteExposure,
   kubernetesCluster,
 } from "@next-community/adapter-k8s";
+
+const host = "donezo.davidinfra.co.uk";
 
 export default createK8sAdapter({
   defaultPool: "web",
   pools: {
     web: {
       routes: ["appPages", "pages"],
-      scaling: { min: 1, max: 3, targetCPU: 70 },
-      resources: { cpu: "100m", memory: "256Mi", cpuLimit: "1", memoryLimit: "768Mi" },
+      scaling: { min: 2, max: 4, targetCPU: 70 },
+      resources: { cpu: "50m", memory: "192Mi", cpuLimit: "1", memoryLimit: "768Mi" },
     },
     api: {
       routes: ["appRoutes", "pagesApi"],
-      scaling: { min: 1, max: 3, targetCPU: 70 },
-      resources: { cpu: "100m", memory: "192Mi", cpuLimit: "1", memoryLimit: "512Mi" },
+      scaling: { min: 1, max: 2, targetCPU: 70 },
+      resources: { cpu: "50m", memory: "128Mi", cpuLimit: "1", memoryLimit: "512Mi" },
     },
   },
   env: {
-    APP_ORIGIN: "https://adapter-demo.davidhome.ro",
+    APP_ORIGIN: `https://${host}`,
     DATABASE_URL: { secret: "adapter-demo-runtime", key: "DATABASE_URL" },
   },
   cache: {
     enabled: true,
     provider: "valkey",
-    url: "redis://dragonfly.databases.svc.cluster.local:6379",
+    url: "redis://donezo-cache.adapter-demo.svc.cluster.local:6379",
   },
   containerStrategy: "shared-image",
   imagePullSecrets: ["docker-regcred"],
   networkPolicy: {
     podCidrs: ["10.42.0.0/16"],
-    nodeCidrs: ["192.168.100.0/24"],
+    nodeCidrs: ["10.4.0.0/24"],
   },
   routingService: {
     scaling: { min: 1, max: 2, targetCPU: 70 },
@@ -45,20 +47,27 @@ export default createK8sAdapter({
       identity: {
         kind: "kubernetes-namespace-uid",
         namespace: "kube-system",
-        uid: "79238877-7aa7-41a2-becc-8d20dc087037",
+        uid: "a6ab80dd-d965-4ebe-91d4-1079bff0a802",
       },
-      access: { kind: "kubeconfig-context", context: "admin@kubernetes" },
+      access: { kind: "kubeconfig-context", context: "admin@uk-cluster" },
       network: {
         podCidrs: { kind: "static", cidrs: ["10.42.0.0/16"] },
-        nodeCidrs: { kind: "static", cidrs: ["192.168.100.0/24"] },
+        nodeCidrs: { kind: "static", cidrs: ["10.4.0.0/24"] },
         missingSourcePolicy: "fail",
       },
     }),
-    exposure: gatewayApiExposure({
-      className: "eg",
-      hosts: [{ hostname: "adapter-demo.davidhome.ro", tls: { enabled: true } }],
-      certManager: {
-        issuerRef: { name: "letsencrypt-production", kind: "ClusterIssuer" },
+    exposure: httpRouteExposure({
+      className: "envoy",
+      parentRefs: [{ name: "envoy-external", namespace: "network", sectionName: "https" }],
+      hosts: [{ hostname: host, tls: { enabled: true } }],
+      escapedSlashes: "external",
+      annotations: {
+        "gatus.home-operations.com/endpoint": JSON.stringify({
+          name: "Donezo",
+          group: "Demo",
+          url: `https://${host}/api/status`,
+          conditions: ["[STATUS] == 200"],
+        }),
       },
       ingressSources: {
         podSelectors: [
@@ -66,12 +75,20 @@ export default createK8sAdapter({
             namespace: "envoy-gateway-system",
             labels: {
               "app.kubernetes.io/name": "envoy",
-              "gateway.envoyproxy.io/owning-gatewayclass": "eg",
+              "gateway.envoyproxy.io/owning-gateway-name": "envoy-external",
+              "gateway.envoyproxy.io/owning-gateway-namespace": "network",
+            },
+          },
+          {
+            namespace: "envoy-gateway-system",
+            labels: {
+              "app.kubernetes.io/name": "envoy",
+              "gateway.envoyproxy.io/owning-gatewayclass": "envoy",
             },
           },
         ],
       },
     }),
-    routing: envoyNativeRouting({ gatewayClassName: "eg", escapedSlashes: "external" }),
+    routing: envoyNativeRouting({ gatewayClassName: "envoy", escapedSlashes: "external" }),
   }),
 });
